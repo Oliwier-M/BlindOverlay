@@ -1,3 +1,5 @@
+# Simple overlay to simulate blindness in Path of Titans game. Offers three modes: blind on right/left/both eyes. Shows chat when typing, can toggle hp bar visibility.
+
 #VER5
 # import tkinter as tk
 # from tkinter import ttk

@@ -30,7 +30,6 @@ class Overlay(tk.Toplevel):
         if self.show_chat:
             self._draw_chat(self.height, self.width)
 
-        # Draw based on eye state
         if hasattr(self.master, "eye"):
             eye_state = self.master.eye.get()
             if eye_state == "Left":
@@ -129,7 +128,6 @@ class Configuration(tk.Tk):
         keyboard.add_hotkey(self.back.get(), self.on_chat_pressed)
         keyboard.add_hotkey(self.forth.get(), self.on_chat_pressed)
 
-        # Config values
         self.percent = tk.IntVar(value=20)
         self.height = tk.IntVar(value=330) #330 -350  || 480 - 500
         self.width = tk.IntVar(value=520)  #520 - 550 || 570 - 610
@@ -141,7 +139,6 @@ class Configuration(tk.Tk):
         self.position_y = tk.IntVar(value=self.center_y)
         self.position_str = tk.StringVar(value=f"{self.center_x},{self.center_y}")
 
-        # Overlay control
         self.overlay = None
         self.show_hp_bar = False
         self.show_chat = False
@@ -163,7 +160,6 @@ class Configuration(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
 
     def _create_widgets(self):
-        # Layout grid
         for col in range(4):
             self.grid_columnconfigure(col, weight=0)
         for row in range(3):
@@ -213,7 +209,6 @@ class Configuration(tk.Tk):
         tk.Button(bottom_frame, text="Off", command=self.on_off).pack(side="left", padx=5)
         tk.Button(bottom_frame, text="Close program", command=self.on_close).pack(side="left", padx=5)
 
-        # Entry validation
         def disable_entry(event):
             try:
                 self.percent.set(int(self.value_entry.get()))
@@ -224,18 +219,8 @@ class Configuration(tk.Tk):
 
     # ===== Event Handlers =====
     def map_display_to_internal(self, display_val, display_ranges, internal_ranges):
-        """
-        Map a user-facing display value into the internal program value.
-
-        display_val : int -> value entered by the user
-        display_ranges : list of tuples [(min1, max1), (min2, max2)]
-        internal_ranges : list of tuples [(int_min1, int_max1), (int_min2, int_max2)]
-
-        Returns the corresponding internal value (clamped to internal range)
-        """
         for (d_min, d_max), (i_min, i_max) in zip(display_ranges, internal_ranges):
             if d_min <= display_val <= d_max:
-                # Linear mapping within this segment
                 return int(i_min + (display_val - d_min) * (i_max - i_min) / (d_max - d_min))
 
         # Outside ranges: clamp to closest internal min/max
@@ -252,7 +237,7 @@ class Configuration(tk.Tk):
                 self.map_display_to_internal(val, [(350, 500)], [(330, 480)])
             )
         except tk.TclError:
-            pass  # ignore empty or invalid input
+            pass
 
     def update_internal_width(self, *args):
         try:
@@ -273,7 +258,6 @@ class Configuration(tk.Tk):
             return False
 
     def on_eye(self):
-        # Cycle Left → Right → Both → Left ...
         current = self.eye.get()
         if current == "Left":
             self.eye.set("Right")
@@ -282,7 +266,6 @@ class Configuration(tk.Tk):
         else:
             self.eye.set("Left")
 
-        # Redraw overlay based on the new state
         if self.overlay and self.overlay.winfo_exists():
             self.overlay._redraw()
 
@@ -292,9 +275,7 @@ class Configuration(tk.Tk):
             self.restart_chat_timer(duration=2500)
 
     def config_has_focus(self):
-        # Get the handle of the foreground window
         foreground_hwnd = ctypes.windll.user32.GetForegroundWindow()
-        # Get the handle of the config window
         config_hwnd = self.winfo_id()
         return foreground_hwnd == config_hwnd
 
@@ -318,18 +299,17 @@ class Configuration(tk.Tk):
             return
 
         if self.chat_state == "closed":
-            # 1st Enter → open chat
+            # 1st Enter -> open chat
             self.chat_state = "open"
             self.show_chat = True
             self.chat_typed = False
             self.overlay.update_chat_visibility(True, self.height.get(), self.width.get())
-            self.restart_chat_timer()  # start 5-second timer for open phase
+            self.restart_chat_timer()
 
         elif self.chat_state == "open":
-            # 2nd Enter → typing
+            # 2nd Enter -> typing
             self.chat_state = "typing"
             self.chat_typed = False
-            # Cancel previous timer; typing phase ignores automatic hide
             if self.chat_timer:
                 self.after_cancel(self.chat_timer)
                 self.chat_timer = None
@@ -340,23 +320,22 @@ class Configuration(tk.Tk):
                 self.chat_timer = None
                 self.chat_state = "typing"
             elif self.chat_typed:
-                self.restart_chat_timer()  # content exists → 5-second timer
+                self.restart_chat_timer()
                 self.chat_message = ""
                 self.chat_length = 0
                 self.chat_typed = False
 
             else:
-                self.hide_chat()  # nothing typed → close instantly
+                self.hide_chat()
 
     def on_any_key(self, event):
         if self.config_has_focus() or event.event_type != "down" or event.name == "enter":
             return
 
-        # Only process key down events for typing
         if self.chat_state not in ("open", "typing"):
             return
 
-        # Handle Tab/Esc to exit typing
+        # Handle Tab/Esc
         if self.chat_state == "typing" and event.name in ("tab", "esc"):
             self.chat_state = "open"
             self.restart_chat_timer(duration=2500)
@@ -376,12 +355,12 @@ class Configuration(tk.Tk):
         # Handle regular letters and special chars
         if len(event.name) == 1 or event.name == "space":
             if event.name == "space":
-                self.chat_message += " "  # preserve spaces exactly
+                self.chat_message += " "
             elif len(event.name) == 1:
                 if event.name.isalpha():
-                    self.chat_message += "x"  # letters → x
+                    self.chat_message += "x"
                 else:
-                    self.chat_message += event.name  # special chars stay
+                    self.chat_message += event.name
             self.chat_length = len(self.chat_message)
             self.chat_typed = self.chat_length > 0
             print(f"[DEBUG] {self.chat_message}")
@@ -393,53 +372,45 @@ class Configuration(tk.Tk):
 
         i = len(s) - 1
 
-        # Step 1: Delete trailing spaces at the end first
         while i >= 0 and s[i] == ' ':
             i -= 1
 
         if i < 0:
-            # The string was only spaces
             self.chat_message = ""
             self.chat_length = 0
             self.chat_typed = False
             print(f"[DEBUG] Ctrl+Backspace -> {self.chat_message}")
             return
 
-        # Step 2: Delete the last "word"
         while i >= 0:
             if s[i].isalnum():
                 i -= 1
             elif s[i] != ' ':
-                # Count consecutive special chars before this index
                 count = 0
                 while i - count >= 0 and not s[i - count].isalnum() and s[i - count] != ' ':
                     count += 1
 
                 if count == 1:
-                    # Single connecting special char → check if between letters
                     left_ok = (i - 1 >= 0 and s[i - 1].isalnum())
                     right_ok = (i + 1 < len(s) and s[i + 1].isalnum())
                     if left_ok and right_ok:
-                        i -= 1  # Treat as part of the word
+                        i -= 1
                         continue
                     else:
-                        i -= 1  # single special char not connecting → delete it
+                        i -= 1
                         break
                 else:
-                    # Multiple consecutive specials → delete one at a time
                     i -= 1
                     break
             else:
                 break
 
-        # Keep everything up to i + 1
         self.chat_message = s[:i + 1]
         self.chat_length = len(self.chat_message)
         self.chat_typed = self.chat_length > 0
         print(f"[DEBUG] Ctrl+Backspace -> {self.chat_message}")
 
     def restart_chat_timer(self, duration=5000):
-        """Cancel previous timer and start a new hide timer in milliseconds."""
         if self.chat_timer:
             try:
                 self.after_cancel(self.chat_timer)
@@ -475,14 +446,13 @@ class Configuration(tk.Tk):
             self.overlay.destroy()
             self.overlay = None
 
-            # Reset chat-related variables
+        # Reset
         self.show_chat = False
         self.chat_state = "closed"
         self.chat_typed = False
         self.chat_length = 0
         self.chat_message = ""
 
-        # Cancel any running chat timer
         if self.chat_timer:
             try:
                 self.after_cancel(self.chat_timer)
